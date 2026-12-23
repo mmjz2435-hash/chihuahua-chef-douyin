@@ -1,6 +1,6 @@
 'use strict';
 var ChefGame = (function () {
-  function start(Platform, cfg, Assets, Audio, Particles, canvas, report) {
+  function start(Platform, cfg, Core, Assets, Audio, Particles, canvas, report) {
     const host = Platform.create(cfg, canvas), art = Assets.create(host, cfg, report);
     const p = Assets.pen(host.ctx), fx = Particles.create(p, art);
     const { c, at, oval, box, path, line, arc, text, shade, glow } = p;
@@ -13,118 +13,55 @@ var ChefGame = (function () {
     const buttons = { sound: [410, 110, 72, 100], retry: [482, 110, 74, 100],
       shop: [78, 810, 504, 100], play: [78, 939, 504, 98], back: [78, 1053, 504, 72] };
     const inside = (x, y, rect) => x >= rect[0] && y >= rect[1] && x <= rect[0] + rect[2] && y <= rect[1] + rect[3];
+    const { heating, golden } = Core;
     function profile(data) {
-      const d = data || {};
-      return { day: Number.isSafeInteger(d.day) && d.day > 0 ? d.day : 1,
-        coins: Number.isSafeInteger(d.coins) && d.coins >= 0 ? d.coins : 0,
-        levels: cfg.upgrades.map((_, i) => {
-          const n = d.levels && d.levels[i];
-          return Number.isInteger(n) && n >= 1 && n <= cfg.maxLevel ? n : 1;
-        }), muted: d.muted === true };
+      return Object.assign(Core.profile(cfg, data), { muted: !!data && data.muted === true });
     }
-    let account = profile(host.load());
+    let account = profile(host.load()), core = Core.create(cfg, account);
     const audio = Audio.create(host.native, account.muted);
-    let s, paused = false, clock = 0, last = host.now();
+    // s 是规则层的状态，画面只读；ui 是提示、表情和升级面板等只属于画面的状态。
+    let s, ui, paused = false, clock = 0, last = host.now();
     function save() { return host.save(account); }
-    function openDay() {
-      s = { phase: 'ready', day: account.day, left: cfg.seconds, targets: cfg.targets(account.day), revenue: 0, bad: 0,
-        combo: 0, best: 0, served: 0, perfect: 0, stars: 0, queue: [], woks: [null, null],
-        arrivals: 0, next: cfg.arrival, mood: '', moodEnd: 0, message: '', until: 0, shake: -1,
-        shop: false, shopTip: '', shopUntil: 0 };
-      fx.clear(); arrive(); last = host.now();
+    function enterDay() {
+      s = core.state;
+      ui = { mood: '', moodEnd: 0, message: '', until: 0, shake: -1, lock: 0, shop: false, shopTip: '', shopUntil: 0 };
+      fx.clear(); last = host.now();
     }
-    function arrive() {
-      const free = slots.find(x => !s.queue.some(g => g.x === x));
-      if (free === undefined) return;
-      const i = s.arrivals++, count = cfg.dishes.filter(d => account.day >= d.day).length;
-      const duration = cfg.guestSeconds(account.levels[2]);
-      s.queue.push({ x: free, dish: i % count, kind: cfg.guests[i % cfg.guests.length], remaining: duration, duration });
-      s.next = cfg.arrival;
-    }
-    function recipe(id) { return cfg.recipe(id, account.levels); }
+    function openDay() { core.openDay(); enterDay(); }
     function sprite(id) { return 'dish_' + cfg.dishes[id].id; }
-    function orders(id) { return s.queue.filter(g => g.dish === id).sort((a, b) => a.remaining - b.remaining); }
-    function heating(w) { return w && !w.burnt; }
-    function cooking(id) { return s.woks.filter(w => heating(w) && w.dish === id); }
-    function wanted(id) { return orders(id).length > cooking(id).length; }
-    function golden(w) { return w.progress >= w.rule.low && w.progress <= w.rule.high; }
-    function tell(label, shake) { s.message = label; s.until = clock + 0.84; s.shake = shake; }
+    function tell(label, shake) { ui.message = label; ui.until = clock + 0.84; ui.shake = shake; }
+    function shopTell(label) { ui.shopTip = label; ui.shopUntil = clock + 1.18; }
     function mood(name) {
-      s.mood = name; s.moodEnd = clock + 1.16; fx.speech(name === 'angry'); audio.play(name);
+      ui.mood = name; ui.moodEnd = clock + 1.16; fx.speech(name === 'angry'); audio.play(name);
     }
-    function order(id) {
-      if (cfg.dishes[id].day > account.day) { tell('第 2 天解锁火焰拉面'); return; }
-      const k = s.woks.indexOf(null);
-      if (k === -1) { tell('锅满啦！', -1); return; }
-      if (!wanted(id)) { tell(orders(id).length ? '这份已经下锅啦' : '看看客人想吃什么'); return; }
-      s.phase = 'playing'; s.until = 0;
-      s.woks[k] = { dish: id, rule: recipe(id), progress: 0, burnt: false };
-      audio.play('sizzle');
-    }
-    function serve(k) {
-      const w = s.woks[k];
-      if (!w) return;
-      if (w.burnt) { s.woks[k] = null; tell('清锅完成'); return; }
-      if (w.progress < w.rule.low) { tell('还没熟，等指针进金色区', k); return; }
-      const g = orders(w.dish)[0];
-      s.woks[k] = null;
-      if (!g) return;
-      const perfect = golden(w), pay = Math.round(w.rule.price * (perfect ? cfg.perfectPay : 1));
-      s.queue.splice(s.queue.indexOf(g), 1);
-      s.served++; s.revenue += pay; account.coins += pay; save();
-      s.combo = perfect ? s.combo + 1 : 0; s.best = Math.max(s.best, s.combo);
-      if (perfect) { s.perfect++; audio.play('perfect'); mood('happy'); }
-      fx.deliver(pans[k], g.x, sprite(w.dish), pay, s.combo, account.levels[1]);
-      audio.play('coins'); s.until = 0;
-      if (!s.queue.length) s.next = Math.min(0.48, s.next);
-    }
-    function closeDay() {
-      s.phase = 'result'; s.lock = clock + cfg.resultLock;
-      s.stars = s.bad >= cfg.maxBad ? 0 : s.targets.filter(t => s.revenue >= t).length;
-      // 过关当场记入存档，在结算页退出也不会退回当天；本局画面仍用 s.day。
-      if (s.stars) account.day++;
-      s.until = 0; fx.clear(); save();
-    }
-    function buy(i) {
-      const level = account.levels[i], cost = cfg.upgrades[i].costs[level - 1];
-      if (cost == null) return;
-      if (account.coins < cost) s.shopTip = '还差 ' + (cost - account.coins) + ' 金币';
-      else {
-        account.coins -= cost; account.levels[i]++; save();
-        s.shopTip = cfg.upgrades[i].name + '升至 ' + (level + 1) + ' 级'; audio.play('coins');
-      }
-      s.shopUntil = clock + 1.18;
-    }
-    function step(dt) {
-      const delta = Math.min(s.left, dt);
-      s.left = Math.max(0, s.left - delta);
-      for (const w of s.woks) {
-        if (!heating(w)) continue;
-        w.progress = Math.min(1, w.progress + delta / w.rule.seconds);
-        if (w.progress >= 1) {
-          w.burnt = true; s.combo = 0; audio.play('burn'); mood('angry'); tell('糊锅啦！点一下清锅');
-        }
-      }
-      for (let i = s.queue.length - 1; i >= 0; i--) {
-        const g = s.queue[i]; g.remaining -= delta;
-        if (g.remaining > 0) continue;
-        s.queue.splice(i, 1); s.bad++; s.combo = 0; mood('angry'); tell('客人等急了，差评 +1');
-        // 同菜优先留给仍在等的客人，仅撤掉已无人认领的那份。
-        const active = cooking(g.dish).sort((a, b) => a.progress - b.progress);
-        if (active.length > orders(g.dish).length) s.woks[s.woks.indexOf(active[0])] = null;
-        if (s.bad >= cfg.maxBad) { closeDay(); return; }
-      }
-      if (s.left <= 0) { closeDay(); return; }
-      s.next -= delta;
-      if (s.next <= 0 && s.queue.length < slots.length) arrive();
-    }
+    const refused = {
+      locked() { tell('第 2 天解锁火焰拉面'); },
+      full() { tell('锅满啦！', -1); },
+      cooking() { tell('这份已经下锅啦'); },
+      unwanted() { tell('看看客人想吃什么'); },
+      raw(e) { tell('还没熟，等指针进金色区', e.wok); },
+      coins(e) { shopTell('还差 ' + e.short + ' 金币'); }
+    };
+    // 规则层只说发生了什么，声音、特效、提示和存档都在这里接。
+    const react = {
+      refused(e) { refused[e.why](e); },
+      started() { ui.until = 0; audio.play('sizzle'); },
+      cleared() { tell('清锅完成'); },
+      served(e) {
+        save();
+        if (e.perfect) { audio.play('perfect'); mood('happy'); }
+        fx.deliver(pans[e.wok], slots[e.seat], sprite(e.dish), e.pay, e.combo, account.levels[1]);
+        audio.play('coins'); ui.until = 0;
+      },
+      burnt() { audio.play('burn'); mood('angry'); tell('糊锅啦！点一下清锅'); },
+      left() { mood('angry'); tell('客人等急了，差评 +1'); },
+      closed() { ui.lock = clock + cfg.resultLock; ui.until = 0; fx.clear(); save(); },
+      upgraded(e) { save(); shopTell(cfg.upgrades[e.item].name + '升至 ' + e.level + ' 级'); audio.play('coins'); }
+    };
+    function play(events) { for (const e of events) react[e.type](e); }
     function advance() {
       const now = host.now(), elapsed = Math.max(0, now - last); last = now;
-      clock += elapsed; fx.update(elapsed);
-      let dt = Math.min(cfg.seconds + 1, elapsed);
-      while (dt > 0 && s.phase === 'playing') {
-        const tick = Math.min(0.1, dt); step(tick); dt -= tick;
-      }
+      clock += elapsed; fx.update(elapsed); play(core.advance(elapsed));
     }
     function tap(x, y) {
       if (paused) return;
@@ -136,24 +73,24 @@ var ChefGame = (function () {
       }
       if (s.phase === 'result') {
         // 结算按钮与铁锅、菜品热区重叠，打烊瞬间的连点不算点按钮。
-        if (clock < s.lock) return;
-        if (!s.shop && inside(x, y, buttons.shop)) { s.shop = true; return; }
+        if (clock < ui.lock) return;
+        if (!ui.shop && inside(x, y, buttons.shop)) { ui.shop = true; return; }
         if (inside(x, y, buttons.play)) { openDay(); return; }
-        if (s.shop) {
-          if (inside(x, y, buttons.back)) { s.shop = false; return; }
-          rowY.forEach((v, i) => { if (inside(x, y, [65, v - 55, 530, 110])) buy(i); });
+        if (ui.shop) {
+          if (inside(x, y, buttons.back)) { ui.shop = false; return; }
+          rowY.forEach((v, i) => { if (inside(x, y, [65, v - 55, 530, 110])) play(core.buy(i)); });
         }
         return;
       }
       if (inside(x, y, buttons.retry)) { openDay(); return; }
       for (const g of s.queue) {
-        if (inside(x, y, [g.x - 96, 222, 192, 112])) { order(g.dish); return; }
+        if (inside(x, y, [slots[g.seat] - 96, 222, 192, 112])) { play(core.order(g.dish)); return; }
       }
       for (let i = 0; i < cards.length; i++) {
-        if (inside(x, y, [cards[i] - 98, 987, 196, 211])) { order(i); return; }
+        if (inside(x, y, [cards[i] - 98, 987, 196, 211])) { play(core.order(i)); return; }
       }
       for (let k = 0; k < pans.length; k++) {
-        if (inside(x, y, [pans[k] - 152, 708, 304, 225])) { serve(k); return; }
+        if (inside(x, y, [pans[k] - 152, 708, 304, 225])) { play(core.serve(k)); return; }
       }
     }
     function scene() {
@@ -194,12 +131,12 @@ var ChefGame = (function () {
     }
     function customers() {
       for (const g of s.queue) {
-        const f = g.remaining / g.duration, urgent = f < 0.25;
-        const x = g.x + (urgent ? 4 * Math.sin(clock * 32) : 0), y = 272 + Math.sin(clock * 3 + g.dish) * 3;
+        const f = g.remaining / g.duration, urgent = f < 0.25, seat = slots[g.seat];
+        const x = seat + (urgent ? 4 * Math.sin(clock * 32) : 0), y = 272 + Math.sin(clock * 3 + g.dish) * 3;
         const color = urgent ? '#e94129' : f < 0.52 ? '#e69b0e' : '#208867';
-        const busy = orders(g.dish).indexOf(g) < cooking(g.dish).length;
+        const busy = core.cookingFor(g);
         oval(x, 448, 72, 8, 'rgba(41,18,10,.35)');
-        art.draw(g.kind, x, 380 + Math.sin(clock * 4 + g.x) * 3, 146, 146);
+        art.draw(g.kind, x, 380 + Math.sin(clock * 4 + seat) * 3, 146, 146);
         box(x - 94, y - 43, 188, 94, 28, '#6e361f');
         path([x - 15, y + 38, [x, y + 65], [x + 17, y + 38]], ivory);
         box(x - 94, y - 46, 188, 91, 27, ivory, busy ? '#f49833' : '#ffc76a', 4);
@@ -212,8 +149,8 @@ var ChefGame = (function () {
     }
     function cook() {
       const busy = s.woks.some(heating);
-      const state = s.moodEnd > clock ? s.mood : busy ? 'cooking' : 'idle';
-      const phase = Math.max(0, s.moodEnd - clock);
+      const state = ui.moodEnd > clock ? ui.mood : busy ? 'cooking' : 'idle';
+      const phase = Math.max(0, ui.moodEnd - clock);
       const dx = state === 'angry' ? 6 * Math.sin(clock * 52) : busy ? 2 * Math.sin(clock * 20) : 0;
       const bob = state === 'happy' ? 16 * Math.abs(Math.sin(phase * 9)) : busy ? 6 * Math.abs(Math.sin(clock * 10)) : 2.6 * Math.sin(clock * 3.2);
       oval(352, 751, 123, 14, 'rgba(9,16,19,.38)');
@@ -237,7 +174,7 @@ var ChefGame = (function () {
     }
     function station(k) {
       const w = s.woks[k], burnt = w && w.burnt, active = heating(w), level = account.levels[0];
-      const x = pans[k] + (clock < s.until && (s.shake === k || s.shake === -1) ? Math.sin(clock * 45) * 5 : 0);
+      const x = pans[k] + (clock < ui.until && (ui.shake === k || ui.shake === -1) ? Math.sin(clock * 45) * 5 : 0);
       oval(x, 890, 138, 43, '#101b22', '#715642', 5);
       oval(x, 881, 128, 37, '#332225', ['#696465', '#bd672e', '#eda34a', '#8297a2', '#ffd075'][level - 1], 4 + level);
       if (!burnt) fx.fire(x, 900, clock + k, level, !!active);
@@ -262,11 +199,11 @@ var ChefGame = (function () {
       if (s.woks.some(w => w && w.burnt)) hint = '点糊锅清理，再接单';
       if (s.woks.some(heating)) hint = '指针进金色区，点铁锅起锅';
       if (s.woks.some(w => heating(w) && golden(w))) hint = '就是现在！点发光的锅';
-      if (clock < s.until) hint = s.message;
+      if (clock < ui.until) hint = ui.message;
       box(35, 933, 590, 49, 24, 'rgba(53,23,17,.93)', '#cd874f', 2);
       text(hint, center, 959, 26, '#fff0b7', 552);
       cfg.dishes.forEach((d, i) => {
-        const x = cards[i], locked = s.day < d.day, needed = !locked && wanted(i);
+        const x = cards[i], locked = s.day < d.day, needed = !locked && core.wanted(i);
         const frame = needed ? '#ffcb44' : locked ? '#705444' : '#d99a60';
         box(x - 95, 1000, 190, 200, 24, '#411e18');
         box(x - 95, 994, 190, 198, 24, shade(994, 198, locked ? ['#988572', '#574139'] : ['#fff4d1', '#ffdb90', '#d67c39']), frame, 4);
@@ -278,7 +215,7 @@ var ChefGame = (function () {
         if (locked) text('第 2 天解锁', x, 1164, 21, '#f4d8b5', 154);
         else {
           fx.coin(x - 55, 1162, 11);
-          text(Math.round(recipe(i).price) + (needed ? '  ·  下锅' : ' 金币'), x + 13, 1165, 22, ivory, 116);
+          text(Math.round(core.recipe(i).price) + (needed ? '  ·  下锅' : ' 金币'), x + 13, 1165, 22, ivory, 116);
         }
       });
     }
@@ -299,12 +236,12 @@ var ChefGame = (function () {
     }
     function result() {
       box(0, 214, W, H - 214, 0, 'rgba(16,17,23,.67)');
-      const h = s.shop ? 895 : 829;
+      const h = ui.shop ? 895 : 829;
       box(39, 252, 582, h, 42, '#6b321f', '#e6a150', 5);
       box(49, 262, 562, h - 24, 34, shade(262, h, ['#fff2cf', '#f4ce8f']));
-      text(s.shop ? '升级灶具再战' : s.stars ? '第 ' + s.day + ' 天 · 营业达标' : '第 ' + s.day + ' 天 · 打烊了', center, 324, 43, red, 510);
+      text(ui.shop ? '升级灶具再战' : s.stars ? '第 ' + s.day + ' 天 · 营业达标' : '第 ' + s.day + ' 天 · 打烊了', center, 324, 43, red, 510);
       const next = s.stars ? '下一天' : '一键重开';
-      if (!s.shop) {
+      if (!ui.shop) {
         for (let i = 0; i < 3; i++) star(center + (i - 1) * 104, 414 - (i % 2) * 16, i < s.stars);
         text(s.bad >= cfg.maxBad ? '累计 3 次差评' : s.stars ? '营业结束' : '营业额未达标', center, 485, 26, dark);
         text('本局营收  ' + s.revenue + ' / ' + s.targets[0], center, 549, 37, red, 495);
@@ -313,11 +250,11 @@ var ChefGame = (function () {
         box(76, 659, 508, 106, 25, '#f5c477', '#e1a75e', 2);
         text('本局金币全额保留  +' + s.revenue, center, 691, 28, '#762f1b', 480);
         text('金库余额  ' + account.coins, center, 733, 24, dark, 482);
-        c.save(); if (clock < s.lock) c.globalAlpha = 0.55;
+        c.save(); if (clock < ui.lock) c.globalAlpha = 0.55;
         action(buttons.shop, '升级灶具再战', true); action(buttons.play, next, false); c.restore();
       } else {
         fx.coin(194, 401, 20); text('金库  ' + account.coins, 364, 403, 32, dark, 288);
-        text(clock < s.shopUntil ? s.shopTip : '点击升级，立即生效', center, 463, 25, red, 493);
+        text(clock < ui.shopUntil ? ui.shopTip : '点击升级，立即生效', center, 463, 25, red, 493);
         cfg.upgrades.forEach((u, i) => {
           const v = rowY[i], lv = account.levels[i], cost = u.costs[lv - 1], full = lv >= cfg.maxLevel;
           box(65, v - 55, 530, 110, 22, '#fff1cc', '#dca564', 3);
@@ -339,7 +276,7 @@ var ChefGame = (function () {
       if (!paused) { advance(); render(); }
       host.frame(frame);
     }
-    openDay();
+    enterDay();
     host.bind(tap, hidden => {
       if (hidden === paused) return;
       if (hidden) advance();
@@ -347,7 +284,7 @@ var ChefGame = (function () {
     });
     frame();
     return { refresh: art.refresh, reset() {
-      account = profile(null); audio.mute(false); openDay(); return save();
+      account = profile(null); core = Core.create(cfg, account); audio.mute(false); enterDay(); return save();
     } };
   }
   return { start };
