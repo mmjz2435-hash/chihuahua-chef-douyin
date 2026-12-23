@@ -1,0 +1,8 @@
+{
+  "description": "吉娃娃大厨：爆火铁锅馆 · 抖音原生竖屏小游戏",
+  "projectname": "chihuahua-chef-douyin",
+  "appid": "touristappid",
+  "setting": {
+    "es6": true
+  }
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122021">
+  <title>吉娃娃大厨 · 爆火铁锅馆</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: dark; --vh: 100vh; --rim: 34px; }
+    @supports (height: 100dvh) { :root { --vh: 100dvh; } }
+    body { margin: 0; color: #ffedc9; font: 14px/1.5 system-ui, 'Microsoft YaHei', sans-serif;
+      background: radial-gradient(ellipse at 48% 21%, #364644 0, #1a2a2b 45%, #0b1418 100%) fixed; }
+    main { min-height: var(--vh); display: grid; place-items: center; }
+    .frame { position: relative; width: min(calc(100vw - var(--rim)), calc((var(--vh) - var(--rim)) * 750 / 1334), 750px); }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 750/1334; touch-action: none; user-select: none;
+      -webkit-tap-highlight-color: transparent; background: #202825; border-radius: 19px;
+      box-shadow: 0 0 0 2px #b48b59, 0 0 0 9px #111819, 0 0 0 10px #405254, 0 20px 65px #030c10a6; }
+    details { display: none; font-size: 13px; z-index: 1; }
+    .side details { display: block; position: absolute; left: calc(100% + 28px); top: 0; width: 211px; max-height: 100%; overflow-y: auto; }
+    summary, button { color: #f7e0b8; background: #162325; border: 1px solid #475858; border-radius: 12px; cursor: pointer; padding: 10px 13px; }
+    summary { width: max-content; opacity: .75; }
+    summary:hover, details[open] summary, button:hover { opacity: 1; border-color: #cb9d5f; }
+    .tools { margin-top: 8px; border: 1px solid #49524b; background: #102023; padding: 12px; border-radius: 15px; }
+    button { width: 100%; font: inherit; }
+    button#refresh { background: #803c27; border-color: #ac6c44; }
+    ul { list-style: none; margin: 12px 0; padding: 0; font: 11px/2 ui-monospace, monospace; }
+    li { display: flex; justify-content: space-between; gap: 3px; }
+    span { color: #d4ac72; } .loaded { color: #7de2b4; }
+    output { display: block; text-align: center; color: #c0d1ca; margin-top: 7px; }
+    .below main { align-items: start; padding-top: 10px; }
+    .below details { display: block; width: min(100%, 320px); margin: 20px auto; }
+    .below summary { margin: auto; }
+    .below { --rim: 86px; }
+    @media(max-width: 700px) {
+      :root { --rim: 0px; }
+      canvas { border-radius: 0; box-shadow: none; }
+      .below .frame { width: min(100vw, calc((var(--vh) - 74px) * 750 / 1334)); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="frame">
+      <canvas id="game" width="750" height="1334" aria-label="吉娃娃大厨：点击点单气泡或下方菜品，指针进入金色区后点击铁锅出餐。"></canvas>
+      <details id="debug">
+        <summary>预览调试 · <span id="count">0 / 12</span></summary>
+        <div class="tools">
+          <button id="refresh" type="button">刷新资源</button>
+          <ul id="images" aria-label="12 张素材加载状态"></ul>
+          <button id="reset" type="button">重置存档</button>
+          <output id="message" aria-live="polite">缺图自动用手绘替代</output>
+        </div>
+      </details>
+    </div>
+  </main>
+  <script src="src/platform.js"></script>
+  <script src="src/config.js"></script>
+  <script src="src/assets.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/particles.js"></script>
+  <script src="src/game.js"></script>
+  <script>
+    'use strict';
+    const byId = id => document.getElementById(id);
+    const debug = new URLSearchParams(location.search).get('debug') === '1';
+    function layout() {
+      const width = Math.min(750, (innerHeight - 34) * 750 / 1334);
+      const side = innerWidth >= width + 498 && innerWidth > 700;
+      document.body.className = side ? 'side' : debug ? 'below' : '';
+    }
+    layout();
+    window.addEventListener('resize', layout);
+    function report(status) {
+      const keys = Object.keys(ChefConfig.images);
+      byId('count').textContent = keys.filter(key => status[key] === 'PNG').length + ' / ' + keys.length;
+      const list = byId('images'); list.textContent = '';
+      keys.forEach(key => {
+        const row = document.createElement('li'), state = document.createElement('span');
+        row.textContent = ChefConfig.images[key]; state.textContent = status[key] || '加载中';
+        if (status[key] === 'PNG') state.className = 'loaded';
+        row.appendChild(state); list.appendChild(row);
+      });
+    }
+    const game = ChefGame.start(ChefPlatform, ChefConfig, ChefAssets, ChefAudio, ChefParticles, byId('game'), report);
+    byId('refresh').onclick = () => { game.refresh(); byId('message').textContent = '已重新请求全部素材'; };
+    let resetUntil = 0, resetTimer;
+    byId('reset').onclick = () => {
+      clearTimeout(resetTimer);
+      if (Date.now() < resetUntil) {
+        resetUntil = 0; byId('reset').textContent = '重置存档';
+        byId('message').textContent = game.reset() ? '已回到第 1 天' : '浏览器未允许写入，仅重置本次';
+      } else {
+        resetUntil = Date.now() + 4000; byId('reset').textContent = '确认清空本游戏存档';
+        resetTimer = setTimeout(() => { byId('reset').textContent = '重置存档'; }, 4000);
+      }
+    };
+  </script>
+</body>
+</html>
