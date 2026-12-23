@@ -27,7 +27,7 @@ var ChefGame = (function () {
     let s, paused = false, clock = 0, last = host.now();
     function save() { return host.save(account); }
     function openDay() {
-      s = { phase: 'ready', left: cfg.seconds, targets: cfg.targets(account.day), revenue: 0, bad: 0,
+      s = { phase: 'ready', day: account.day, left: cfg.seconds, targets: cfg.targets(account.day), revenue: 0, bad: 0,
         combo: 0, best: 0, served: 0, perfect: 0, stars: 0, queue: [], woks: [null, null],
         arrivals: 0, next: cfg.arrival, mood: '', moodEnd: 0, message: '', until: 0, shake: -1,
         shop: false, shopTip: '', shopUntil: 0 };
@@ -81,6 +81,8 @@ var ChefGame = (function () {
     function closeDay() {
       s.phase = 'result';
       s.stars = s.bad >= cfg.maxBad ? 0 : s.targets.filter(t => s.revenue >= t).length;
+      // 过关当场记入存档，在结算页退出也不会退回当天；本局画面仍用 s.day。
+      if (s.stars) account.day++;
       s.until = 0; fx.clear(); save();
     }
     function buy(i) {
@@ -134,10 +136,7 @@ var ChefGame = (function () {
       }
       if (s.phase === 'result') {
         if (!s.shop && inside(x, y, buttons.shop)) { s.shop = true; return; }
-        if (inside(x, y, buttons.play)) {
-          if (s.stars) { account.day++; save(); }
-          openDay(); return;
-        }
+        if (inside(x, y, buttons.play)) { openDay(); return; }
         if (s.shop) {
           if (inside(x, y, buttons.back)) { s.shop = false; return; }
           rowY.forEach((v, i) => { if (inside(x, y, [65, v - 55, 530, 110])) buy(i); });
@@ -176,7 +175,7 @@ var ChefGame = (function () {
     function hud() {
       const y = cfg.safe.top;
       box(24, y, W - cfg.safe.capsule - 29, 100, 24, 'rgba(35,26,26,.95)', '#d89547', 3);
-      box(33, 119, 113, 37, 17, '#ae3824'); text('第 ' + account.day + ' 天', 89, 139, 24, ivory, 102);
+      box(33, 119, 113, 37, 17, '#ae3824'); text('第 ' + s.day + ' 天', 89, 139, 24, ivory, 102);
       oval(173, 137, 13, 13, null, ivory, 3); line(173, 129, 173, 138, ivory, 2); line(173, 138, 180, 141, ivory, 2);
       text(Math.ceil(s.left) + ' 秒', 230, 139, 26, s.left > 10 ? ivory : '#ff8264', 77);
       for (let i = 0; i < 3; i++) heart(303 + i * 37, 139, i >= cfg.maxBad - s.bad);
@@ -265,7 +264,7 @@ var ChefGame = (function () {
       box(35, 933, 590, 49, 24, 'rgba(53,23,17,.93)', '#cd874f', 2);
       text(hint, center, 959, 26, '#fff0b7', 552);
       cfg.dishes.forEach((d, i) => {
-        const x = cards[i], locked = account.day < d.day, needed = !locked && wanted(i);
+        const x = cards[i], locked = s.day < d.day, needed = !locked && wanted(i);
         const frame = needed ? '#ffcb44' : locked ? '#705444' : '#d99a60';
         box(x - 95, 1000, 190, 200, 24, '#411e18');
         box(x - 95, 994, 190, 198, 24, shade(994, 198, locked ? ['#988572', '#574139'] : ['#fff4d1', '#ffdb90', '#d67c39']), frame, 4);
@@ -301,7 +300,7 @@ var ChefGame = (function () {
       const h = s.shop ? 895 : 829;
       box(39, 252, 582, h, 42, '#6b321f', '#e6a150', 5);
       box(49, 262, 562, h - 24, 34, shade(262, h, ['#fff2cf', '#f4ce8f']));
-      text(s.shop ? '升级灶具再战' : s.stars ? '第 ' + account.day + ' 天 · 营业达标' : '第 ' + account.day + ' 天 · 打烊了', center, 324, 43, red, 510);
+      text(s.shop ? '升级灶具再战' : s.stars ? '第 ' + s.day + ' 天 · 营业达标' : '第 ' + s.day + ' 天 · 打烊了', center, 324, 43, red, 510);
       const next = s.stars ? '下一天' : '一键重开';
       if (!s.shop) {
         for (let i = 0; i < 3; i++) star(center + (i - 1) * 104, 414 - (i % 2) * 16, i < s.stars);
