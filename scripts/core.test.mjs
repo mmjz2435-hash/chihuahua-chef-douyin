@@ -103,6 +103,17 @@ test('打烊后下锅和起锅无效，重新开店才继续', () => {
   assert.equal(core.state.phase, 'ready');
 });
 
+test('客人只点已解锁的菜，与菜单顺序无关', () => {
+  const dishes = ChefConfig.dishes.map((d, i) => ({ ...d, day: [3, 1, 2][i] }));
+  for (const [day, menu] of [[1, [1]], [2, [1, 2]], [3, [0, 1, 2]]]) {
+    const { core } = start({ day }, { ...ChefConfig, dishes });
+    const seen = new Set();
+    core.order(core.state.queue[0].dish);
+    while (core.state.phase === 'playing') { for (const g of core.state.queue) seen.add(g.dish); core.advance(TICK); }
+    assert.deepEqual([...seen].sort(), menu);
+  }
+});
+
 test('升级扣金币，金币不够或已满级时不变', () => {
   const { core, account } = start({ coins: 45, levels: [1, 1, 5] });
   assert.deepEqual(core.buy(1), [{ type: 'refused', why: 'coins', short: 5 }]);
