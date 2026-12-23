@@ -79,7 +79,7 @@ var ChefGame = (function () {
       if (!s.queue.length) s.next = Math.min(0.48, s.next);
     }
     function closeDay() {
-      s.phase = 'result';
+      s.phase = 'result'; s.lock = clock + cfg.resultLock;
       s.stars = s.bad >= cfg.maxBad ? 0 : s.targets.filter(t => s.revenue >= t).length;
       s.until = 0; fx.clear(); save();
     }
@@ -133,6 +133,8 @@ var ChefGame = (function () {
         account.muted = !account.muted; audio.mute(account.muted); save(); return;
       }
       if (s.phase === 'result') {
+        // 结算按钮与铁锅、菜品热区重叠，打烊瞬间的连点不算点按钮。
+        if (clock < s.lock) return;
         if (!s.shop && inside(x, y, buttons.shop)) { s.shop = true; return; }
         if (inside(x, y, buttons.play)) {
           if (s.stars) { account.day++; save(); }
@@ -312,7 +314,8 @@ var ChefGame = (function () {
         box(76, 659, 508, 106, 25, '#f5c477', '#e1a75e', 2);
         text('本局金币全额保留  +' + s.revenue, center, 691, 28, '#762f1b', 480);
         text('金库余额  ' + account.coins, center, 733, 24, dark, 482);
-        action(buttons.shop, '升级灶具再战', true); action(buttons.play, next, false);
+        c.save(); if (clock < s.lock) c.globalAlpha = 0.55;
+        action(buttons.shop, '升级灶具再战', true); action(buttons.play, next, false); c.restore();
       } else {
         fx.coin(194, 401, 20); text('金库  ' + account.coins, 364, 403, 32, dark, 288);
         text(clock < s.shopUntil ? s.shopTip : '点击升级，立即生效', center, 463, 25, red, 493);
