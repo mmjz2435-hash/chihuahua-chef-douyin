@@ -78,10 +78,11 @@
 ├─ src/
 │  ├─ platform.js           # 平台抽象层：自动识别 tt（抖音小游戏）与 Web 预览（Canvas、存储、音频、生命周期、安全区）
 │  ├─ config.js             # 关卡、菜品、升级数值与安全区常量
+│  ├─ core.js               # 纯规则层：命令和时间进、状态和事件出，不碰画面、声音与存档，2D / 3D 画面共用
 │  ├─ assets.js             # 统一资源清单加载器（优先读 assets/img/*.png，缺失时自动回退精致 Canvas 渲染，支持 ?debug=1 查看资源加载状态）
 │  ├─ audio.js              # 轻量音效模块（Web 预览用 WebAudio 合成颠勺/滋滋油声/金币/哇叽音效；抖音端兼容 tt.createInnerAudioContext 预留）
 │  ├─ particles.js          # 实时叠层特效：火焰猛冲、热气袅袅、油花高光、金币飞散、连击飘字
-│  └─ game.js               # 核心状态机、渲染循环、单手触控判定、升级面板与结算逻辑
+│  └─ game.js               # 渲染循环、单手触控判定、升级面板与结算画面，把规则层的事件接到音效、特效与存档
 ├─ assets/
 │  ├─ img/                  # 正式及预览图片（严格按 ASSET_MANIFEST.md 命名，支持用户无缝替换）
 │  └─ audio/                # 可选短音效目录（mp3/wav，首版可缺省不报错）
@@ -91,7 +92,8 @@
 │  ├─ ART_PROMPTS.md        # 阿lin吖输出的全套生图提示词
 │  └─ DOUYIN_LAUNCH_CHECKLIST.md  # 自动化流程执行师输出的注册、导入与直玩前置清单
 └─ scripts/
-   └─ check_minigame.py     # 自动化体检脚本（包体≤4MB、配置检查、抖音禁调接口检查、资源清单对账）
+   ├─ check_minigame.py     # 自动化体检脚本（包体≤4MB、配置检查、抖音禁调接口检查、资源清单对账）
+   └─ core.test.mjs         # 规则层测试，零依赖：node --test scripts/core.test.mjs
 ```
 
 ### 2. 硬性红线（所有执行方必须遵守）
