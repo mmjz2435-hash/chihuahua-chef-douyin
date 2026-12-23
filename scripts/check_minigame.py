@@ -12,7 +12,7 @@ import sys
 import zlib
 
 ROOT = Path(__file__).resolve().parent.parent
-JS_FILES = ('game.js', 'src/game.js', 'src/core.js', 'src/config.js', 'src/particles.js', 'src/assets.js')
+JS_FILES = ('game.js', 'src/game.js', 'src/core.js', 'src/layout.js', 'src/config.js', 'src/particles.js', 'src/assets.js')
 KB = 1024
 MB = KB * KB
 MAIN_LIMIT = 4 * MB

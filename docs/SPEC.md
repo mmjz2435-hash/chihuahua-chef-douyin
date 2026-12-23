@@ -79,6 +79,7 @@
 │  ├─ platform.js           # 平台抽象层：自动识别 tt（抖音小游戏）与 Web 预览（Canvas、存储、音频、生命周期、安全区）
 │  ├─ config.js             # 关卡、菜品、升级数值与安全区常量
 │  ├─ core.js               # 纯规则层：命令和时间进、状态和事件出，不碰画面、声音与存档，2D / 3D 画面共用
+│  ├─ layout.js             # 布局表：可点元素的画框与点击区只写在这里，画面与点击共用
 │  ├─ assets.js             # 统一资源清单加载器（优先读 assets/img/*.png，缺失时自动回退精致 Canvas 渲染，支持 ?debug=1 查看资源加载状态）
 │  ├─ audio.js              # 轻量音效模块（Web 预览用 WebAudio 合成颠勺/滋滋油声/金币/哇叽音效；抖音端兼容 tt.createInnerAudioContext 预留）
 │  ├─ particles.js          # 实时叠层特效：火焰猛冲、热气袅袅、油花高光、金币飞散、连击飘字
@@ -93,7 +94,8 @@
 │  └─ DOUYIN_LAUNCH_CHECKLIST.md  # 自动化流程执行师输出的注册、导入与直玩前置清单
 └─ scripts/
    ├─ check_minigame.py     # 自动化体检脚本（包体≤4MB、配置检查、抖音禁调接口检查、资源清单对账）
-   └─ core.test.mjs         # 规则层测试，零依赖：node --test scripts/core.test.mjs
+   ├─ core.test.mjs         # 规则层测试，零依赖：node --test scripts/core.test.mjs
+   └─ view.test.mjs         # 画面与点击测试，零依赖：node --test scripts/view.test.mjs
 ```
 
 ### 2. 硬性红线（所有执行方必须遵守）

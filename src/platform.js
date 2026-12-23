@@ -38,8 +38,9 @@ var ChefPlatform = (function () {
       }
       if (native) {
         tt.onTouchStart(e => {
-          const t = (e.changedTouches && e.changedTouches[0]) || e.touches[0];
-          if (t) dispatch(t.clientX == null ? t.pageX : t.clientX, t.clientY == null ? t.pageY : t.clientY);
+          // 两根手指同时落下时在同一个事件里，逐个处理。
+          const list = e.changedTouches && e.changedTouches.length ? e.changedTouches : [e.touches[0]];
+          for (const t of list) if (t) dispatch(t.clientX == null ? t.pageX : t.clientX, t.clientY == null ? t.pageY : t.clientY);
         });
         tt.onHide(() => pause(true));
         tt.onShow(() => pause(false));
@@ -47,9 +48,8 @@ var ChefPlatform = (function () {
         function point(e) {
           if (e.button != null && e.button !== 0) return;
           e.preventDefault();
-          const t = e.changedTouches ? e.changedTouches[0] : e;
           const r = canvas.getBoundingClientRect();
-          dispatch((t.clientX - r.left) * W / r.width, (t.clientY - r.top) * H / r.height);
+          for (const t of e.changedTouches || [e]) dispatch((t.clientX - r.left) * W / r.width, (t.clientY - r.top) * H / r.height);
         }
         if (window.PointerEvent) canvas.addEventListener('pointerdown', point);
         else {
