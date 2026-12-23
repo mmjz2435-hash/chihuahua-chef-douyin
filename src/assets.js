@@ -333,8 +333,10 @@ var ChefAssets = (function () {
       const dw = image.width * scale, dh = image.height * scale;
       platform.ctx.drawImage(image, x - dw / 2, y - dh / 2, dw, dh);
     }
+    // 每张图都有了结果：要么加载好，要么确定用手绘。
+    function settled() { return Object.keys(status).every(key => status[key] !== '加载中'); }
     refresh();
-    return { draw, refresh, status };
+    return { draw, refresh, settled };
   }
   return { create, pen };
 }());

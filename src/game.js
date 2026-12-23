@@ -14,7 +14,7 @@ var ChefGame = (function () {
     let account = profile(host.load()), core = Core.create(cfg, account);
     const audio = Audio.create(host.native, account.muted);
     // s 是规则层的状态，画面只读；ui 是当前画面、提示和表情等只属于画面的状态。
-    let s, ui, paused = false, unsaved = false, clock = 0, last = host.now();
+    let s, ui, paused = false, shown = false, unsaved = false, clock = 0, last = host.now();
     function save() { unsaved = !host.save(account); return !unsaved; }
     function enterDay() {
       s = core.state;
@@ -71,7 +71,7 @@ var ChefGame = (function () {
         ...shopButtons.rows.map((row, i) => [row, () => play(core.buy(i))])]
     };
     function tap(x, y) {
-      if (paused) return;
+      if (paused || !shown) return;
       audio.unlock(); advance();
       if (Layout.inside(icons.sound.tap, x, y)) { toggleSound(); return; }
       if (clock < ui.lock) return;
@@ -260,9 +260,14 @@ var ChefGame = (function () {
       scene(); customers(); cook(); station(0); station(1); menu(); hud(); fx.render();
       if (s.phase === 'result') result();
       c.restore();
+      if (!shown) { shown = true; host.ready(); }
     }
     function frame() {
-      if (!paused) { advance(); render(); }
+      if (!paused) {
+        advance();
+        // 首帧等图片到齐再画，不先闪一下手绘；有图卡住时最多等 artWait 秒，先用手绘开门。
+        if (shown || art.settled() || clock >= cfg.artWait) render();
+      }
       host.frame(frame);
     }
     enterDay();
