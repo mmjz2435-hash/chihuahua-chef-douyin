@@ -57,6 +57,7 @@
   <script src="src/platform.js"></script>
   <script src="src/config.js"></script>
   <script src="src/core.js"></script>
+  <script src="src/layout.js"></script>
   <script src="src/assets.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/particles.js"></script>
@@ -83,7 +84,7 @@
         row.appendChild(state); list.appendChild(row);
       });
     }
-    const game = ChefGame.start(ChefPlatform, ChefConfig, ChefCore, ChefAssets, ChefAudio, ChefParticles, byId('game'), report);
+    const game = ChefGame.start(ChefPlatform, ChefConfig, ChefCore, ChefLayout, ChefAssets, ChefAudio, ChefParticles, byId('game'), report);
     byId('refresh').onclick = () => { game.refresh(); byId('message').textContent = '已重新请求全部素材'; };
     let resetUntil = 0, resetTimer;
     byId('reset').onclick = () => {

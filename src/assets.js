@@ -320,7 +320,7 @@ var ChefAssets = (function () {
       c.lineJoin = 'round'; c.lineCap = 'round';
       const p = pen(c);
       if (bg) kitchen(p);
-      else if (pan) wok(p);
+      else if (pan) p.at(-2, 22, 0, 0.8, 0.8, () => wok(p));
       else if (dog) chef(p, key.slice(5));
       else if (key.indexOf('guest_') === 0) guest(p, key);
       else dish(p, key);
