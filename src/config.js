@@ -32,7 +32,7 @@ var ChefConfig = (function () {
   }
   return {
     width: 750, height: 1334, safe: { top: 110, capsule: 190, right: 110, bottom: 120 },
-    seconds: 60, maxBad: 3, maxLevel: 5, perfectPay: 1.5, patience, arrival: 3.9, resultLock: 0.6, turnLock: 0.4,
+    seconds: 60, maxBad: 3, maxLevel: 5, perfectPay: 1.5, patience, arrival: 3.9, resultLock: 0.6, turnLock: 0.4, artWait: 1.5,
     guests: ['guest_cat', 'guest_shiba', 'guest_panda'], dishes, upgrades, images, targets, recipe,
     guestSeconds: level => patience * (1 + (level - 1) * 0.15), saveKey: 'chihuahua-chef-v1'
   };

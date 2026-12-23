@@ -14,18 +14,19 @@ import ChefPlatform from '../src/platform.js';
 const L = ChefLayout.create(ChefConfig);
 const middle = ([x, y, w, h]) => [x + w / 2, y + h / 2];
 
-// 画布只记下最近一帧写了哪些字，时间由测试推进。
-function open(saved, storage = { ok: true }, cfg = ChefConfig) {
-  let now = 0, frame, touch, texts = [], data = saved;
+// 画布只记下最近一帧写了哪些字，时间由测试推进；load 决定每张图怎么加载，默认立刻加载好。
+function open(saved, storage = { ok: true }, cfg = ChefConfig, load = img => img.onload()) {
+  let now = 0, frame, touch, texts = [], data = saved, opened = 0;
   const known = { fillText: s => texts.push(s), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) };
   const ctx = new Proxy(known, { get: (o, key) => key in o ? o[key] : () => {}, set: () => true });
   const host = { ctx, native: true, begin() {}, load: () => data, now: () => now, bind: tap => { touch = tap; }, frame: next => { frame = next; },
     save(value) { if (storage.ok) data = JSON.parse(JSON.stringify(value)); return storage.ok; },
-    offscreen: (width, height) => ({ width, height, getContext: () => ctx }), createImage: () => ({}) };
+    offscreen: (width, height) => ({ width, height, getContext: () => ctx }), createImage: () => ({ width: 1, height: 1, set src(_) { load(this); } }), ready() { opened++; } };
   const silent = { create: () => ({ unlock() {}, mute() {}, play() {}, pause() {} }) };
   ChefGame.start({ create: () => host }, cfg, ChefCore, ChefLayout, ChefAssets, silent, ChefParticles);
   return {
     get saved() { return data; },
+    get opened() { return opened; },
     tap: point => touch(...point),
     wait(seconds) { now += seconds; texts = []; frame(); },
     sees(label) { return texts.some(s => s.includes(label)); }
@@ -86,6 +87,25 @@ test('差评上限按配置走', () => {
   assert.ok(game.sees('累计 5 次差评'));
 });
 
+test('首帧等图片到齐才画，之前的点击不算，到齐后只上报一次可玩', () => {
+  const images = [], game = open(null, undefined, undefined, img => images.push(img));
+  game.wait(0.5);
+  assert.ok(!game.sees('第 1 天'));
+  game.tap(middle(L.seats[0].tap));
+  images.pop().onerror(); images.forEach(img => img.onload());
+  assert.equal(game.opened, 0);
+  game.wait(0.1); game.wait(1);
+  assert.ok(game.sees('第 1 天') && game.sees('60 秒'));
+  assert.equal(game.opened, 1);
+});
+
+test('有图卡住时，等到 artWait 就先开门', () => {
+  const game = open(null, undefined, undefined, () => {});
+  game.wait(ChefConfig.artWait - 0.1); assert.ok(!game.sees('第 1 天'));
+  game.wait(0.1); assert.ok(game.sees('第 1 天'));
+  assert.equal(game.opened, 1);
+});
+
 test('打开就在营业画面，第一单下锅前不计时', () => {
   const game = open(null);
   game.wait(10);
@@ -135,12 +155,44 @@ test('存档写不进时在结算和升级页提示，恢复后提示消失', ()
   assert.equal(game.saved.coins, 860);
 });
 
-test('抖音端两根手指同时落下，两处都算', () => {
-  let start;
-  const taps = [], canvas = { getContext: () => ({}) };
+// 装上假的抖音接口跑一段，on 里是游戏注册的回调。
+function douyin(extra, run) {
+  const on = {}, canvas = { getContext: () => ({}) };
   globalThis.tt = { createCanvas: () => canvas, getSystemInfoSync: () => ({ windowWidth: 750, windowHeight: 1334 }),
-    onTouchStart: f => { start = f; }, onHide() {}, onShow() {} };
-  try { ChefPlatform.create(ChefConfig).bind((x, y) => taps.push([x, y]), () => {}); } finally { delete globalThis.tt; }
+    onTouchStart: f => { on.touch = f; }, onHide: f => { on.hide = f; }, onShow: f => { on.show = f; }, ...extra(on) };
+  try { return run(ChefPlatform.create(ChefConfig), on); } finally { delete globalThis.tt; }
+}
+
+test('只有从推荐流直玩打开，才上报可玩；旧版抖音缺接口也不报错', () => {
+  const reports = scene => {
+    const sent = [];
+    douyin(() => ({ getLaunchOptionsSync: () => ({ scene }), reportScene: e => sent.push(e) }), host => host.ready());
+    return sent;
+  };
+  assert.deepEqual(reports('023041'), [{ sceneId: 7001 }]);
+  assert.deepEqual(reports('021001'), []);
+  douyin(() => ({}), host => host.ready());
+  douyin(() => ({ getLaunchOptionsSync: () => ({ scene: '023041' }) }), host => host.ready());
+});
+
+test('退回推荐流和切到后台都暂停，两样都结束才继续', () => {
+  let paused = false;
+  douyin(on => ({ onFeedStatusChange: f => { on.feed = f; } }), (host, on) => {
+    host.bind(() => {}, value => { paused = value; });
+    const after = (event, ...args) => { on[event](...args); return paused; };
+    assert.equal(after('feed', { type: 'feedEnter' }), false);
+    assert.equal(after('feed', { type: 'feedExit' }), true);
+    assert.equal(after('hide'), true);
+    assert.equal(after('show'), true);
+    assert.equal(after('feed', { type: 'feedEnter' }), false);
+    assert.equal(after('hide'), true);
+    assert.equal(after('show'), false);
+  });
+});
+
+test('抖音端两根手指同时落下，两处都算', () => {
+  const taps = [];
+  const start = douyin(() => ({}), (host, on) => { host.bind((x, y) => taps.push([x, y]), () => {}); return on.touch; });
   const points = L.woks.map(wok => middle(wok.tap));
   start({ changedTouches: points.map(([clientX, clientY]) => ({ clientX, clientY })) });
   assert.deepEqual(taps, points);

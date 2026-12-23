@@ -42,8 +42,13 @@ var ChefPlatform = (function () {
           const list = e.changedTouches && e.changedTouches.length ? e.changedTouches : [e.touches[0]];
           for (const t of list) if (t) dispatch(t.clientX == null ? t.pageX : t.clientX, t.clientY == null ? t.pageY : t.clientY);
         });
-        tt.onHide(() => pause(true));
-        tt.onShow(() => pause(false));
+        // 切到后台、从直玩退回推荐流，任何一种都暂停，两种都结束才继续。
+        let hidden = false, away = false;
+        tt.onHide(() => { hidden = true; pause(true); });
+        tt.onShow(() => { hidden = false; pause(away); });
+        if (typeof tt.onFeedStatusChange === 'function') {
+          tt.onFeedStatusChange(({ type }) => { away = type === 'feedExit'; pause(hidden || away); });
+        }
       } else {
         function point(e) {
           if (e.button != null && e.button !== 0) return;
@@ -60,6 +65,13 @@ var ChefPlatform = (function () {
         pause(document.hidden);
       }
     }
+    // 推荐流直玩（场景值后四位 3041）要在首屏可玩后上报，否则抖音不展示游戏。
+    function ready() {
+      if (!native) return;
+      try {
+        if (String(tt.getLaunchOptionsSync().scene).slice(-4) === '3041') tt.reportScene({ sceneId: 7001 });
+      } catch (_) { /* 旧版抖音没有这两个接口，照常开门 */ }
+    }
     function load() {
       try {
         const value = native ? tt.getStorageSync(cfg.saveKey) : window.localStorage.getItem(cfg.saveKey);
@@ -75,7 +87,7 @@ var ChefPlatform = (function () {
       } catch (_) { return false; }
     }
     return {
-      ctx, native, begin, bind, save, load, offscreen, safeArea: { left, top, right, bottom, scale, x, y, dpr },
+      ctx, native, begin, bind, ready, save, load, offscreen, safeArea: { left, top, right, bottom, scale, x, y, dpr },
       createImage: () => native ? tt.createImage() : new Image(),
       frame: callback => requestAnimationFrame(callback), now: () => Date.now() / 1000
     };
