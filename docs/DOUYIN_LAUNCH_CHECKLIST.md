@@ -25,7 +25,7 @@ $LASTEXITCODE
 
 - `RESULT: PASS` 无异常；`WARN` 有待复核项，两者退出码均为 `0`。`FAIL` 退出码 `1`，按文件名和行号修复后重跑。计数是报告行数，不是坏图数。正式图以“12/12 在位、异常/尺寸不符/单图超标全为 0、总量达标”为准。只有占位 AppID 时仍会 WARN。
 - 两个 JSON 必须是合法对象；`game.js` 是 JavaScript，检查存在、非空与禁用调用，不当 JSON 解析。扫描它和 `src/` 下的 `game.js`、`config.js`、`particles.js`、`assets.js`，查 `document.`、`window.localStorage`、`new AudioContext`、`fetch(`。平台和音频适配器有浏览器分支，不在此扫描范围。静态匹配不是完整语法检查，动态调用、复杂模板和正则字面量须复核。
-- 主包取原始文件字节之和，排除根目录 `preview.html`、`README.md`、`docs/`、`scripts/` 和 `game.json` 声明的 `subPackages` 根。**不修改 IDE 打包规则**，另查实际包内文件及体积。按 1 KB = 1024 B、1 MB = 1024 KB，低于 90% 为 PASS，90% 至 4 MB（含）为 WARN，超过 4,194,304 B 为 FAIL。[官方包体规则](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/guide/basic-function/subpackages/introduction)：普通未分包总包 ≤20 MB；分包后主包 ≤4 MB、默认整体 ≤20 MB。本作即使未分包也把 4 MB 作为首局预算，不是所有小游戏或直玩的统一上限。
+- 主包取原始文件字节之和，排除根目录 `.git`、`preview.html`、`README.md`、`docs/`、`scripts/` 和 `game.json` 声明的 `subPackages` 根。**不修改 IDE 打包规则**，另查实际包内文件及体积。按 1 KB = 1024 B、1 MB = 1024 KB，低于 90% 为 PASS，90% 至 4 MB（含）为 WARN，超过 4,194,304 B 为 FAIL。[官方包体规则](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/guide/basic-function/subpackages/introduction)：普通未分包总包 ≤20 MB；分包后主包 ≤4 MB、默认整体 ≤20 MB。本作即使未分包也把 4 MB 作为首局预算，不是所有小游戏或直玩的统一上限。
 - 图片按清单文件名和大小写对账，从 PNG 的 IHDR 读取宽高并校验头部，不解码像素。背景 `750×1334 / 350 KB`；主角四态各 `512×512 / 180 KB`；空锅 `320×240 / 90 KB`；三菜三客各 `256×256 / 90 KB`。12 张合计 ≤1.7 MB。缺图、尺寸或预算偏差默认 WARN，严格模式 FAIL；坏文件头始终 FAIL。缺图时**应验证**绘图回退，不视为美术通过。另看实际解码、透明边、压缩损伤和图层遮挡。
 
 ## 2. 尚未注册，怎么选主体

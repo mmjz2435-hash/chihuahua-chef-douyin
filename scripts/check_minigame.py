@@ -126,7 +126,7 @@ def subpackage_roots(game, report):
 
 def check_package(root, game, report):
     # All other regular files count, even unused files. Do not follow directory links.
-    excluded = {'docs', 'scripts', 'preview.html', 'README.md'} | subpackage_roots(game, report)
+    excluded = {'.git', 'docs', 'scripts', 'preview.html', 'README.md'} | subpackage_roots(game, report)
     errors = []
     size = count = 0
     for base, dirs, files in os.walk(root, onerror=errors.append):
