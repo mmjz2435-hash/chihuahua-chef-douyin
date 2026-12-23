@@ -39,9 +39,9 @@ var ChefCore = (function () {
       let seat = 0;
       while (s.queue.some(g => g.seat === seat)) seat++;
       if (seat >= SEATS) return;
-      const i = s.arrivals++, count = cfg.dishes.filter(d => account.day >= d.day).length;
+      const i = s.arrivals++, menu = cfg.dishes.map((_, id) => id).filter(id => account.day >= cfg.dishes[id].day);
       const duration = cfg.guestSeconds(account.levels[2]);
-      s.queue.push({ seat, dish: i % count, kind: cfg.guests[i % cfg.guests.length], remaining: duration, duration });
+      s.queue.push({ seat, dish: menu[i % menu.length], kind: cfg.guests[i % cfg.guests.length], remaining: duration, duration });
       s.next = cfg.arrival;
     }
     function order(id) {

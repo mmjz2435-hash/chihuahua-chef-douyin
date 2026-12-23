@@ -7,15 +7,17 @@ var ChefLayout = (function () {
   function create(cfg) {
     const center = (cfg.width - cfg.safe.right) / 2 + 10;
     const button = box => ({ box, tap: box });
+    // 菜品卡平分同一行，加菜时自动变窄。
+    const pitch = 621 / cfg.dishes.length;
     const icon = x => { const box = [x, 123, 62, 73]; return { box, tap: grow(box, 5, 13) }; };
     return {
       center,
       // 座位 0 / 1 / 2 是中 / 左 / 右，锅 0 / 1 是左 / 右，和规则层的编号一致。
       seats: [0, -207, 207].map(dx => ({ x: center + dx, tap: [center + dx - 96, 222, 192, 118] })),
       woks: [-153, 153].map(dx => ({ x: center + dx, tap: [center + dx - 152, 708, 304, 225] })),
-      cards: [-207, 0, 207].map(dx => {
-        const box = [center + dx - 95, 994, 190, 198];
-        return { x: center + dx, box, tap: grow(box, 3, 6) };
+      cards: cfg.dishes.map((_, i) => {
+        const x = center + pitch * (i - (cfg.dishes.length - 1) / 2), box = [x - pitch / 2 + 8.5, 994, pitch - 17, 198];
+        return { x, box, tap: grow(box, 3, 6) };
       }),
       hud: { sound: icon(415), retry: icon(487) },
       result: { upgrade: button([78, 810, 504, 100]), play: button([78, 939, 504, 98]) },
