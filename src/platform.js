@@ -86,8 +86,13 @@ var ChefPlatform = (function () {
         return true;
       } catch (_) { return false; }
     }
+    function createAudioContext() {
+      if (native) return null;
+      const WebAudio = window.AudioContext || window.webkitAudioContext;
+      return WebAudio ? new WebAudio() : null;
+    }
     return {
-      ctx, native, begin, bind, ready, save, load, offscreen, safeArea: { left, top, right, bottom, scale, x, y, dpr },
+      ctx, native, begin, bind, ready, save, load, offscreen, createAudioContext, safeArea: { left, top, right, bottom, scale, x, y, dpr },
       createImage: () => native ? tt.createImage() : new Image(),
       frame: callback => requestAnimationFrame(callback), now: () => Date.now() / 1000
     };

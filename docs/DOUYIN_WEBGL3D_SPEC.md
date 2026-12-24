@@ -119,10 +119,10 @@ python -B .\scripts\check_minigame_3d.py .\assets\3d\chihuahua_chef.glb
 
 ### 读数口径
 
-- **主包**：从脚本上一级工程根目录起算，或把待检查目录作为位置参数传入。按文件原始字节求和，任意层级排除 `.git`、`docs/`、`scripts/`、`renders/`、`*.blend`、`preview*.html`、`README.md`；`game.json` 的 `subPackages[].root` 所指目录或 JS 不计主包，但分包中的 JS、GLB 仍查。达到 90% 提醒，恰好 4 MiB 为 WARN，再多 1 B 即 FAIL。目录扫描不跟随内部符号链接或目录联接，发现时报告失败。
+- **主包**：从脚本上一级工程根目录起算，或把待检查目录/一个或多个 `.glb` 作为位置参数传入。按文件原始字节求和，任意层级排除 `.git`、`docs/`、`scripts/`、`renders/`、`proposals/`、`*.blend`、`*.preview.js`、`preview*.html`、`README.md`；`game.json` 的 `subPackages[].root` 所指目录或 JS 不计主包，但分包中的 JS、GLB 仍查。达到 90% 提醒，恰好 4 MiB 为 WARN，再多 1 B 即 FAIL。目录扫描不跟随内部符号链接或目录联接，发现时报告失败。
 - **模型**：项目要求一个内置 buffer、JSON 在前且第二块为 BIN。核对版本、长度、4 字节对齐、块边界及填充。逐 mesh 的 primitive 累加，不按节点实例重复计面；有索引按索引数，无索引按 POSITION 数；三角列表除以 3，条带/扇形减 2，退化面不另剔除。按 skin 各自列数并对关节节点取并集。顶点影响数实读所有配对的 `JOINTS_n/WEIGHTS_n`，处理偏移、交错步长、稀疏覆盖和归一化整数；非零第二组即使总数 ≤4 也会阻断 r146。权重和容差为 0.001。无解码器的压缩网格报错，不输出伪造统计。
 - **角色与场景**：有 skin 或匹配角色名的资产按角色预算检查，静态厨房不套用 250 KiB 与 900–1400 面目标。超出面数范围 WARN；超体积、超过 32 关节、超过 4 个非零影响、所引用纹理任一过滤未显式设 9728 均 FAIL。`chihuahua_chef.glb` 另提示 18 关节、五动作名和 128×128 PNG 的偏差。动画名为 `animations[].name` 片段名，不把节点通道数当动作数。PNG 只探测头部，未校验完整像素。
-- **JS**：在 `.js/.mjs/.cjs` 中标记 DOM、浏览器存储、网络、音频、Blob、对象 URL 及动态执行风险，按每种命中的首行定位。忽略注释与普通字符串，保留模板插值。仅与本次核对的原版 `lib/three.min.js` 和 `lib/GLTFLoader.js` 路径及 SHA-256 同时相符时，浏览器依赖降为 WARN 待适配；自写代码或变化过的依赖命中则 FAIL。不判断分支是否执行，别名、正则字面量、动态属性可能漏报或误报。
+- **JS**：在 `.js/.mjs/.cjs` 中标记 DOM、浏览器存储、网络、音频、Blob、对象 URL 及动态执行风险，按每种命中的首行定位。忽略注释与普通字符串，保留模板插值。仅与本次核对的原版 `lib/three.min.js` 和 `lib/GLTFLoader.js` 路径及 SHA-256 同时相符时，浏览器依赖降为 WARN 待适配；`src/platform.js` 中仅在网页预览分支执行的受控页面、本地存储、图片与音频上下文调用放行（网络、Blob、对象 URL、动态执行等高风险项依然 FAIL）；业务脚本（含 `src/audio.js`、`src/glb.js`）自写代码命中则 FAIL。不判断分支是否执行，别名、正则字面量、动态属性可能漏报或误报。
 
 ### 本次复测记录（资产目录，非正式包）
 

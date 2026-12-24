@@ -83,6 +83,7 @@
 │  ├─ assets.js             # 统一资源清单加载器（优先读 assets/img/*.png，缺失时自动回退精致 Canvas 渲染，支持 ?debug=1 查看资源加载状态）
 │  ├─ audio.js              # 轻量音效模块（Web 预览用 WebAudio 合成颠勺/滋滋油声/金币/哇叽音效；抖音端兼容 tt.createInnerAudioContext 预留）
 │  ├─ particles.js          # 实时叠层特效：火焰猛冲、热气袅袅、油花高光、金币飞散、连击飘字
+│  ├─ glb.js                # 读 .glb 静态场景与骨骼动画模型、算世界矩阵与骨骼姿势（纯计算，3D 画面接入前暂未加载）
 │  └─ game.js               # 渲染循环、单手触控判定、升级面板与结算画面，把规则层的事件接到音效、特效与存档
 ├─ assets/
 │  ├─ img/                  # 正式及预览图片（严格按 ASSET_MANIFEST.md 命名，支持用户无缝替换）
@@ -95,6 +96,7 @@
 └─ scripts/
    ├─ check_minigame.py     # 自动化体检脚本（包体≤4MB、配置检查、抖音禁调接口检查、资源清单对账）
    ├─ core.test.mjs         # 规则层测试，零依赖：node --test scripts/core.test.mjs
+   ├─ glb.test.mjs          # GLB 模型、静态场景与骨骼动画测试，零依赖：node --test scripts/glb.test.mjs
    └─ view.test.mjs         # 画面与点击测试，零依赖：node --test scripts/view.test.mjs
 ```
 

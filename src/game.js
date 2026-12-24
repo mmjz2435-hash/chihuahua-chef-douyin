@@ -12,7 +12,7 @@ var ChefGame = (function () {
       return Object.assign(Core.profile(cfg, data), { muted: !!data && data.muted === true });
     }
     let account = profile(host.load()), core = Core.create(cfg, account);
-    const audio = Audio.create(host.native, account.muted);
+    const audio = Audio.create(host, account.muted);
     // s 是规则层的状态，画面只读；ui 是当前画面、提示和表情等只属于画面的状态。
     let s, ui, paused = false, shown = false, unsaved = false, clock = 0, last = host.now();
     function save() { unsaved = !host.save(account); return !unsaved; }

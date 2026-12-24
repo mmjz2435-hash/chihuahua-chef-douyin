@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ChefAssets from '../src/assets.js';
+import ChefAudio from '../src/audio.js';
 import ChefConfig from '../src/config.js';
 import ChefCore from '../src/core.js';
 import ChefGame from '../src/game.js';
@@ -196,4 +197,20 @@ test('抖音端两根手指同时落下，两处都算', () => {
   const points = L.woks.map(wok => middle(wok.tap));
   start({ changedTouches: points.map(([clientX, clientY]) => ({ clientX, clientY })) });
   assert.deepEqual(taps, points);
+});
+
+test('音频模块通过平台适配层创建 WebAudio，不直接访问浏览器全局', () => {
+  let created = 0, resumed = 0;
+  const fakeCtx = {
+    state: 'suspended',
+    sampleRate: 8000,
+    destination: {},
+    createGain: () => ({ gain: { value: 0 }, connect() {} }),
+    createBuffer: () => ({ getChannelData: () => new Float32Array(16) }),
+    resume: () => { resumed++; return Promise.resolve(); }
+  };
+  const audio = ChefAudio.create({ native: false, createAudioContext: () => { created++; return fakeCtx; } }, false);
+  audio.unlock();
+  assert.equal(created, 1);
+  assert.equal(resumed, 1);
 });

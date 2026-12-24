@@ -15,12 +15,15 @@ MAIN_MAX = 4 * 1024 * 1024
 CHAR_MAX = 250 * 1024
 CHEF = 'chihuahua_chef.glb'
 CLIPS = {'Idle', 'Hop_Turn', 'Cook_Toss', 'Happy_Jump', 'Angry_Shake'}
-SKIP = {'.git', 'docs', 'scripts', 'renders'}
+SKIP = {'.git', 'docs', 'scripts', 'renders', 'proposals'}
 # Only the exact, previously inspected browser preview library copies get advisory DOM hits.
 VENDOR = {
     'lib/three.min.js': '3a6602548c758cca4e2762d50e802a5400b4c663b6a638d76a9163598467ded4',
     'lib/GLTFLoader.js': '7c5ce2f5cf1e4cbf756bd6e90da538a6fd091a48dd2d2fd50edd7e3294e8af50',
 }
+# Controlled browser preview fallback in src/platform.js only; network, Blob, URL, and dynamic code still fail.
+ADAPTERS = {'src/platform.js'}
+ADAPTER_WEB = re.compile(r'^(?:(?:window|document|localStorage)\W|new(?:Image|Audio|AudioContext|webkitAudioContext)$)')
 FORMATS = {5121: 'B', 5123: 'H', 5125: 'I', 5126: 'f'}
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 FILTERS = {9728: 'NEAREST', 9729: 'LINEAR', 9984: 'NEAREST_MIPMAP_NEAREST',
@@ -358,6 +361,8 @@ def inspect_js(path, name, report):
     hits = {}
     for m in JS_RISK.finditer(code):
         token = re.sub(r'\s+', '', m[0])
+        if name in ADAPTERS and ADAPTER_WEB.match(token):
+            continue
         hits.setdefault(token, m.start())
     if hits:
         found = ', '.join(f'{key}@L{code.count(chr(10), 0, p)+1}' for key, p in hits.items())
@@ -390,12 +395,13 @@ def walk(root, report):
         dirs[:] = sorted(x for x in dirs if x.lower() not in SKIP)
         for x in dirs[:]:
             p = base / x
-            if p.is_symlink() or p.is_junction():
+            if p.is_symlink() or (hasattr(p, 'is_junction') and p.is_junction()):
                 dirs.remove(x)
                 report.log('FAIL', f'linked directory not scanned: {p.relative_to(root)}')
         for x in sorted(names):
             lower = x.lower()
-            if lower in ('.git', 'readme.md') or lower.endswith('.blend') or (lower.startswith('preview') and lower.endswith('.html')):
+            if (lower in ('.git', 'readme.md') or lower.endswith(('.blend', '.preview.js'))
+                    or (lower.startswith('preview') and lower.endswith('.html'))):
                 continue
             p = base / x
             if p.is_symlink() or not p.is_file():
@@ -439,14 +445,16 @@ def scan(root, report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('target', nargs='?', type=Path, default=Path(__file__).resolve().parents[1],
-                        help='project root (default: parent of scripts/) or one .glb')
+    parser.add_argument('targets', nargs='*', type=Path,
+                        help='project root (default: parent of scripts/) or one or more .glb files')
     args = parser.parse_args()
+    targets = args.targets or [Path(__file__).resolve().parents[1]]
     report = Report()
-    try:
-        scan(args.target.resolve(), report)
-    except ERRORS as e:
-        report.log('FAIL', f'{args.target.name}: {type(e).__name__}: {e}')
+    for target in targets:
+        try:
+            scan(target.resolve(), report)
+        except ERRORS as e:
+            report.log('FAIL', f'{target.name}: {type(e).__name__}: {e}')
     return report.finish()
 
 

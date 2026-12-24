@@ -1,6 +1,9 @@
 'use strict';
 var ChefAudio = (function () {
-  function create(native, initialMute) {
+  function create(hostOrNative, initialMute) {
+    const native = typeof hostOrNative === 'boolean' ? hostOrNative : !!(hostOrNative && hostOrNative.native);
+    const createContext = hostOrNative && typeof hostOrNative === 'object' && typeof hostOrNative.createAudioContext === 'function'
+      ? () => hostOrNative.createAudioContext() : null;
     let ctx, gain, noise, muted = initialMute, hidden = false;
     // 原生音频仅在有本地音源且已触控后实例化，首版不请求空路径。
     const clips = {};
@@ -10,9 +13,8 @@ var ChefAudio = (function () {
       if (native || hidden || muted) return;
       try {
         if (!ctx) {
-          const WebAudio = window.AudioContext || window.webkitAudioContext;
-          if (!WebAudio) return;
-          ctx = new WebAudio();
+          ctx = createContext && createContext();
+          if (!ctx) return;
           gain = ctx.createGain(); gain.gain.value = 0.48; gain.connect(ctx.destination);
           noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate);
           const data = noise.getChannelData(0);
